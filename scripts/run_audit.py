@@ -44,10 +44,7 @@ IGNORE_DIRS = {
     "Migrations",
 }
 
-CODE_EXTS = {
-    ".cs": "dotnet",
-    ".py": "python",
-}
+CODE_EXTS = {".cs", ".py"}
 
 PARALLEL_NAME_RE = re.compile(
     r"(^|[_\-.])(v\d+|old|bak|backup|copy|legacy|fallback|deprecated|temp|tmp|new)([_\-.]|$)",
@@ -59,28 +56,14 @@ DOTNET_DIAG_RE = re.compile(
 )
 
 
-def detect_stacks(root: Path) -> list[str]:
-    stacks: set[str] = set()
-    for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = [d for d in dirnames if d not in IGNORE_DIRS]
-        for fname in filenames:
-            lower = fname.lower()
-            if lower.endswith((".sln", ".csproj")):
-                stacks.add("dotnet")
-            elif lower in ("pyproject.toml", "requirements.txt", "setup.py") or lower.endswith(".py"):
-                stacks.add("python")
-        if len(stacks) == 2:
-            break
-    return sorted(stacks)
-
-
-def scan_files(
+def scan_repo(
     root: Path,
     large_line_threshold: int,
     small_line_threshold: int,
     comment_block_threshold: int,
     max_items: int,
-) -> dict[str, Any]:
+) -> tuple[list[str], dict[str, Any]]:
+    stacks: set[str] = set()
     total_files = 0
     total_lines = 0
     large_files: list[dict[str, Any]] = []
@@ -91,6 +74,12 @@ def scan_files(
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = [d for d in dirnames if d not in IGNORE_DIRS]
         for fname in filenames:
+            lower = fname.lower()
+            if lower.endswith((".sln", ".csproj")):
+                stacks.add("dotnet")
+            elif lower in ("pyproject.toml", "requirements.txt", "setup.py") or lower.endswith(".py"):
+                stacks.add("python")
+
             path = Path(dirpath) / fname
             ext = path.suffix.lower()
             if ext not in CODE_EXTS:
@@ -149,7 +138,7 @@ def scan_files(
     comment_blocks.sort(key=lambda x: x["consecutive_comment_lines"], reverse=True)
     parallel_files.sort()
 
-    return {
+    return sorted(stacks), {
         "scanned_code_files": total_files,
         "total_code_lines": total_lines,
         "large_files": large_files[:max_items],
@@ -181,57 +170,48 @@ def run_cmd(cmd: list[str], cwd: Path, timeout_sec: int) -> tuple[str, list[str]
 
 
 def run_stack_tools(root: Path, stacks: list[str], timeout_sec: int, max_items: int) -> list[dict[str, Any]]:
+    tool_specs = [
+        (
+            "dotnet",
+            "dotnet",
+            ["dotnet", "build", "--no-restore"],
+            lambda line: bool(DOTNET_DIAG_RE.search(line)),
+        ),
+        (
+            "python",
+            "ruff",
+            ["ruff", "check", "--select", "F,ARG,ERA,SIM,RET,PIE", "."],
+            lambda line: not line.startswith(("Found ", "[*]")),
+        ),
+    ]
+
     results: list[dict[str, Any]] = []
-
-    if "dotnet" in stacks:
-        if shutil.which("dotnet"):
-            status, lines = run_cmd(["dotnet", "build", "--no-restore"], root, timeout_sec)
-            matched = [l for l in lines if DOTNET_DIAG_RE.search(l)]
+    for stack, binary, cmd, match_fn in tool_specs:
+        if stack not in stacks:
+            continue
+        if not shutil.which(binary):
             results.append(
                 {
-                    "stack": "dotnet",
-                    "tool": "dotnet build --no-restore",
-                    "status": status,
-                    "matched_warnings_count": len(matched),
-                    "samples": matched[:max_items],
-                }
-            )
-        else:
-            results.append(
-                {
-                    "stack": "dotnet",
-                    "tool": "dotnet",
-                    "status": "未验证（缺少 dotnet）",
+                    "stack": stack,
+                    "tool": binary,
+                    "status": f"未验证（缺少 {binary}）",
                     "matched_warnings_count": 0,
                     "samples": [],
                 }
             )
+            continue
 
-    if "python" in stacks:
-        if shutil.which("ruff"):
-            cmd = ["ruff", "check", "--select", "F,ARG,ERA,SIM,RET,PIE", "."]
-            status, lines = run_cmd(cmd, root, timeout_sec)
-            findings = [l for l in lines if not l.startswith(("Found ", "[*]"))]
-            results.append(
-                {
-                    "stack": "python",
-                    "tool": "ruff check --select F,ARG,ERA,SIM,RET,PIE .",
-                    "status": status,
-                    "matched_warnings_count": len(findings),
-                    "samples": findings[:max_items],
-                }
-            )
-        else:
-            results.append(
-                {
-                    "stack": "python",
-                    "tool": "ruff",
-                    "status": "未验证（缺少 ruff）",
-                    "matched_warnings_count": 0,
-                    "samples": [],
-                }
-            )
-
+        status, lines = run_cmd(cmd, root, timeout_sec)
+        matched = [line for line in lines if match_fn(line)]
+        results.append(
+            {
+                "stack": stack,
+                "tool": " ".join(cmd),
+                "status": status,
+                "matched_warnings_count": len(matched),
+                "samples": matched[:max_items],
+            }
+        )
     return results
 
 
@@ -310,8 +290,7 @@ def main() -> int:
         print(f"错误：目录不存在 -> {root}", file=sys.stderr)
         return 1
 
-    stacks = detect_stacks(root)
-    scan = scan_files(root, args.large_lines, args.small_lines, args.comment_lines, args.max_items)
+    stacks, scan = scan_repo(root, args.large_lines, args.small_lines, args.comment_lines, args.max_items)
     tools = [] if args.skip_tools else run_stack_tools(root, stacks, args.timeout, args.max_items)
 
     report = {
