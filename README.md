@@ -1,5 +1,7 @@
 # lxl-code-slim
 
+![lxl-code-slim 示例图：代码从臃肿到精简](assets/banner.webp)
+
 面向 `.NET` / `Python`（预留多技术栈扩展槽）的**代码与架构反膨胀（减法审查与清理）** Agent Skill，兼容 **Claude Code**、**Codex** 与 **Antigravity**。
 
 ## 核心作用
