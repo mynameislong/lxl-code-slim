@@ -1,0 +1,37 @@
+# lxl-code-slim
+
+面向 `.NET` / `Python`（预留多技术栈扩展槽）的**代码与架构反膨胀（减法审查与清理）** Agent Skill，兼容 **Claude Code**、**Codex** 与 **Antigravity**。
+
+## 核心作用
+专门解决 AI 持续迭代导致的“只增不减”代码膨胀问题：
+- **L1 死代码清理**：未用导入、变量、参数、私有成员、大段注释残留、废弃配置。
+- **L2 逻辑去冗余**：绕过根因的特判补丁、重复代码、无意义内部 `try-catch`、单次调用包装函数。
+- **L3 架构拍平（按单模块推进）**：纯透传层、单实现空壳接口、新旧双轨残留，并同步做级联收尾（孤立 DI 注册 / DTO / 废弃配置 / 失效测试）。
+
+## 安全底线
+- **只做减法，不做加法**：不引入新模式、新抽象或外部依赖。
+- **功能、性能与可读性零退化**：对外契约等价；缓存、批处理、fast-path、索引查找、限流锁、外部 IO 兜底明确豁免；若无高置信度冗余，允许输出“无建议删减项”。
+- **先取证、再确认、分批验证**：非私有符号删除前必须全仓引用取证；每批改完立刻局部验证，失败可回滚；严禁自动 `git commit` / `git push`。
+
+## 目录结构
+```text
+lxl-code-slim/
+├── SKILL.md                    # 核心红线、L1/L2/L3 分级流程与确认表模板
+├── references/stacks/
+│   ├── dotnet.md               # .NET 唯一静态命令 + 6 条框架误报白名单
+│   └── python.md               # Python 唯一静态命令 + 6 条框架误报白名单
+└── scripts/
+    └── run_audit.py            # 零依赖只读审计脚本（仅 repo 模式按需调用）
+```
+
+## 安装方式
+将本目录复制或软链（Windows 可用 Junction）到对应客户端的全局技能目录：
+- **Claude Code**：`~/.claude/skills/lxl-code-slim`
+- **Codex**：`~/.codex/skills/lxl-code-slim` 或 `~/.agents/skills/lxl-code-slim`
+- **Antigravity**：`~/.gemini/config/skills/lxl-code-slim`
+
+## 使用方式
+在对话中显式调用：
+- 审当前改动（默认 `diff`）：`用 lxl-code-slim 审一下当前改动`
+- 审指定模块（`module`）：`用 lxl-code-slim 瘦身一下 <模块路径>`
+- 全仓审计（`repo`）：`用 lxl-code-slim 做一次全仓减法审计`
