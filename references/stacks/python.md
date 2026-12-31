@@ -4,7 +4,7 @@
 先检测环境是否已安装 `ruff`；**若未安装则跳过并在报告中标注 `未验证（缺少 ruff）`，严禁擅自安装**。
 
 ```powershell
-ruff check --select F,ARG,ERA,SIM,RET,PIE <目标路径>
+ruff check --no-cache --select F,ARG,ERA,SIM,RET,PIE "<目标路径>"
 ```
 规则含义速查：
 - `F`：未用导入、未用变量、重复定义
@@ -13,9 +13,10 @@ ruff check --select F,ARG,ERA,SIM,RET,PIE <目标路径>
 - `SIM` / `RET` / `PIE`：可化简分支、多余 `else/return`、冗余语法结构
 
 ## 2. 局部验证命令（只跑受影响范围）
+优先使用项目虚拟环境（如 `.venv`）；若未安装 `pytest`，标注 `未验证（缺少 pytest）` 不擅自安装：
 ```powershell
-ruff check <受影响路径>   # 若环境已安装 ruff
-pytest <受影响测试文件>
+ruff check --no-cache "<受影响路径>"   # 若环境已安装 ruff
+pytest "<受影响测试文件>"
 ```
 
 ## 3. 高频误报白名单（严禁直接标删除）

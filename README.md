@@ -19,6 +19,7 @@
 ```text
 lxl-code-slim/
 ├── SKILL.md                    # 核心红线、L1/L2/L3 分级流程与确认表模板
+├── agents/openai.yaml          # 关闭 Codex 隐式调用
 ├── references/stacks/
 │   ├── dotnet.md               # .NET 唯一静态命令 + 6 条框架误报白名单
 │   └── python.md               # Python 唯一静态命令 + 6 条框架误报白名单
@@ -33,7 +34,11 @@ lxl-code-slim/
 - **Antigravity**：`~/.gemini/config/skills/lxl-code-slim`
 
 ## 使用方式
-在对话中显式调用：
-- 审当前改动（默认 `diff`）：`用 lxl-code-slim 审一下当前改动`
-- 审指定模块（`module`）：`用 lxl-code-slim 瘦身一下 <模块路径>`
-- 全仓审计（`repo`）：`用 lxl-code-slim 做一次全仓减法审计`
+**每个新任务都需要显式调用**。仅说“帮我精简代码”“清理死代码”，或询问、修改技能本身，都不会启动审查。
+
+| 平台 | 审当前改动（默认 `diff`） | 审指定模块（`module`） | 全仓审计（`repo`） |
+|---|---|---|---|
+| Codex | `$lxl-code-slim` | `$lxl-code-slim 审查 src/Orders` | `$lxl-code-slim 审查整个仓库` |
+| Claude Code / Antigravity | `/lxl-code-slim` | `/lxl-code-slim 审查 src/Orders` | `/lxl-code-slim 审查整个仓库` |
+
+技能先输出《减法审查清单》。同一任务中可直接回复“仅改 L1/L2”或“改 1,2,4”确认修改范围，无需再次调用。

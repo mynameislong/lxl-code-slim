@@ -1,11 +1,11 @@
 # .NET 技术栈减法参考
 
 ## 1. 唯一静态检查命令（零额外安装）
-优先使用项目自带编译器与分析器，不依赖第三方插件：
+优先使用项目自带编译器与分析器，不依赖第三方插件。`dotnet build` 会写入 `bin/`、`obj/` 并执行 MSBuild 目标，**仅限可信本地仓库使用**；`diff` / `module` 模式优先只构建受影响的 `.csproj`：
 ```powershell
-dotnet build --no-restore
+dotnet build "<受影响.csproj 或 .sln>" --no-restore --disable-build-servers -nr:false
 ```
-若因首次还原失败，再回退为 `dotnet build`。
+若因首次还原失败且环境允许联网，**先征得用户确认**再执行 `dotnet build`；离线或受限环境下直接跳过并标注 `未验证（未还原）`。
 
 重点提取的死代码与冗余警告：
 - `CS0162`（不可达代码）、`CS0219`（已赋值未使用的变量）、`CS8019`（无用 `using`）
